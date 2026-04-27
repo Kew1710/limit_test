@@ -625,6 +625,7 @@ def plot_coverage() -> None:
     ax.plot(xs, ys, color="steelblue", linewidth=2,
             label="График изменения среднего покрытия информации из почты")
 
+    asymptote = None
     try:
         popt, _ = curve_fit(
             _saturating, xs, ys,
@@ -654,6 +655,8 @@ def plot_coverage() -> None:
     plot_path = RESULTS_PATH.with_suffix(".png")
     fig.savefig(plot_path, dpi=130)
     print(f"saved {plot_path}")
+    if asymptote is not None:
+        print(f"estimated asymptote: {asymptote:.3f}")
 
 
 if __name__ == "__main__":
