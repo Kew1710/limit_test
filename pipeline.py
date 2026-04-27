@@ -21,7 +21,10 @@ from typing import Any
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.optimize import curve_fit
+from dotenv import load_dotenv
 from gigachat import GigaChat
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 # --- config (overridable via CLI) ---
 import argparse
@@ -49,11 +52,7 @@ PILOT_LIMIT = _args.limit if _args.limit > 0 else None
 TOP_K = 10
 MAX_CHUNK_CHARS = 3000
 
-# GigaChat creds (from the example notebook). For prod move to env vars.
-GIGA_CREDS = os.environ.get(
-    "GIGA_CREDS",
-    "MGY5ZDg4YzAtYzRhNS00ZGYyLTk5Y2ItZjQ0ZTFjYTBjZGY5OmY1Nzg4MmMzLWVjMGEtNDgzYi1hMDllLTM5MzZhZjE5OTc2Ng==",
-)
+GIGA_CREDS = os.environ["GIGA_CREDS"]
 
 
 def make_llm() -> GigaChat:
@@ -295,10 +294,9 @@ def retrieve(state: IndexState, query_vec: np.ndarray, k: int) -> list[int]:
 FACT_EXTRACTION_PROMPT_RU = """Выдели ключевые смысловые части из письма.
 
 Каждая часть должна:
-- быть ТОЧНОЙ подстрокой письма — дословно, без каких-либо изменений
+- быть основана ТОЛЬКО на содержимом письма — не придумывай факты, которых нет в тексте
 - содержать конкретику: решение, факт, число, дату, имя, задачу, статус
 - быть самодостаточной вне контекста письма
-- длиной не менее 20 символов
 
 НЕ включать:
 - приветствия и обращения ("Привет!", "Коллеги,", "Добрый день")
@@ -340,10 +338,9 @@ NO — если в чанках этой информации нет, или т�
 FACT_EXTRACTION_PROMPT_EN = """Extract the key informational parts from this email.
 
 Each part must:
-- be an EXACT substring of the email — verbatim, no changes whatsoever
+- be based ONLY on the email content — do not invent facts that are not in the text
 - contain concrete information: decision, fact, number, date, name, task, status
 - be self-contained outside the email context
-- be at least 20 characters long
 
 DO NOT include:
 - greetings and salutations ("Hi!", "Team,", "Hello")
@@ -423,17 +420,13 @@ def extract_facts(client: GigaChat, single_mail: str) -> list[str]:
         items = json.loads(m.group(0))
     except json.JSONDecodeError:
         return []
-    email_norm = _norm(single_mail)
     fragments = []
     seen: set[str] = set()
     for item in items:
         if not isinstance(item, str):
             continue
         fragment = item.strip()
-        if len(fragment) < MIN_FRAGMENT_LEN:
-            continue
-        if _norm(fragment) not in email_norm:
-            print(f"  [not in email] '{fragment[:80]}'")
+        if not fragment:
             continue
         key = _norm(fragment)
         if key in seen:
